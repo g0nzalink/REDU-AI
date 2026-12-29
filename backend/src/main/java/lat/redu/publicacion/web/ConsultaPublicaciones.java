@@ -32,7 +32,7 @@ class ConsultaPublicaciones {
     private final Clock reloj;
 
     Pagina<PublicacionVista> buscar(Filtros filtros, int pagina, int tamano, UsuarioActual yo) {
-        var orden = Sort.by(Sort.Direction.DESC, "publicadaEn", "id");
+        var orden = filtros.cuando() == null ? Sort.by(Sort.Direction.DESC, "publicadaEn", "id") : Sort.unsorted();
         var page = publicaciones.buscar(filtros, yo, Pagina.pedir(pagina, tamano, orden));
         return Pagina.de(page, vistas(page.getContent(), yo));
     }

@@ -1,0 +1,34 @@
+# Despliegue en Render con planes gratuitos: https://render.com/docs/blueprint-spec
+databases:
+  - name: redu-db
+    plan: free
+    region: virginia
+    databaseName: redu
+    user: redu
+    postgresMajorVersion: "17"
+
+services:
+  - type: web
+    name: redu
+    runtime: docker
+    plan: free
+    region: virginia
+    branch: main
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: DB_URL
+        fromDatabase: { name: redu-db, property: connectionString }
+      - key: DB_USER
+        fromDatabase: { name: redu-db, property: user }
+      - key: DB_PASSWORD
+        fromDatabase: { name: redu-db, property: password }
+      - key: DB_POOL
+        value: "5"
+      - key: JWT_SECRETO
+        generateValue: true
+      - key: ADMIN_EMAIL
+        value: admin@utec.edu.pe
+      - key: ADMIN_CONTRASENA
+        generateValue: true
+      - key: REDU_DEMO
+        value: "true"

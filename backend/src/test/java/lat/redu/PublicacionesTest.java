@@ -81,6 +81,17 @@ class PublicacionesTest extends PruebaApi {
     }
 
     @Test
+    void losEventosProximosVanPorFecha() throws Exception {
+        long club = club();
+        var d = directiva(club);
+        id(enviar(d, "POST", "/eventos", datosEvento(club, "Lejano", "2099-12-01T10:00:00"), null));
+        id(enviar(d, "POST", "/eventos", datosEvento(club, "Cercano", "2099-01-01T10:00:00"), null));
+        id(enviar(d, "POST", "/eventos", datosEvento(club, "Medio", "2099-06-01T10:00:00"), null));
+        pedir(d, "GET", "/publicaciones?cuando=PROXIMOS&clubId=" + club, null)
+                .andExpect(jsonPath("$.contenido[*].titulo").value(org.hamcrest.Matchers.contains("Cercano", "Medio", "Lejano")));
+    }
+
+    @Test
     void meGustaNoSeDuplica() throws Exception {
         var p = alumno();
         long id = proyecto(p, "Likes", "");

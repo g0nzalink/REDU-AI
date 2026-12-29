@@ -6,3 +6,4 @@ dist/
 .vscode/
 *.iml
 .DS_Store
+backend/src/main/resources/static/

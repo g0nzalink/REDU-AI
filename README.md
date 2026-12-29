@@ -3,7 +3,7 @@
 Red social universitaria para encontrar clubes, eventos y proyectos de tu campus. Esta es una reescritura completa de
 [RedU](https://github.com/g0nzalink/RedU): mantiene sus funcionalidades y cambia cómo está construido.
 
-> **Estado:** backend completo. El nuevo frontend va en `frontend/` y es el siguiente paso.
+El backend es Spring Boot (`backend/`) y la interfaz es React (`frontend/`). Se publican juntos, como una sola aplicación.
 
 ## Probarlo
 
@@ -19,9 +19,15 @@ O con Java 21, dejando solo la base de datos en Docker:
 docker compose up -d db
 cd backend
 SPRING_PROFILES_ACTIVE=dev ./mvnw spring-boot:run
+
+# En otra terminal, con Node 22 o posterior: http://localhost:5173
+cd frontend
+npm install
+npm run dev
 ```
 
-Abre <http://localhost:8080/api/docs>. Entra con `POST /api/v1/auth/sesion`, copia el `token` y pégalo en **Authorize**.
+Con Docker, abre <http://localhost:8080>. La documentación de la API está en <http://localhost:8080/api/docs>: entra con
+`POST /api/v1/auth/sesion`, copia el `token` y pégalo en **Authorize**.
 El perfil `dev` carga datos de ejemplo con personas ficticias:
 
 | Cuenta | Contraseña | Rol |
@@ -31,6 +37,7 @@ El perfil `dev` carga datos de ejemplo con personas ficticias:
 | `admin@utec.edu.pe` | `Admin123!` | Administrador |
 
 Las pruebas usan un PostgreSQL real, así que necesitan Docker: `cd backend && ./mvnw test`.
+Las del frontend: `cd frontend && npm test`.
 
 ## Arquitectura
 
@@ -55,6 +62,19 @@ privado. `ModularidadTest` falla si un módulo entra en el `internal` de otro o 
 Los módulos se avisan con eventos. Por ejemplo, `publicacion` anuncia que hubo un comentario y no sabe que existen las
 notificaciones.
 
+## Interfaz
+
+React 19, TypeScript, Vite y TanStack Query, sin librería de componentes. Todo el estilo está en `src/estilos.css`.
+
+| Carpeta | Qué contiene |
+|---|---|
+| `src/api` | Tipos, cliente HTTP, sesión, consultas y canal en vivo |
+| `src/ui` | Piezas compartidas: tarjetas, afiches, diálogos, listas |
+| `src/paginas` | Una pantalla por archivo |
+
+Conserva el pájaro, el rosado `#F40050` y el tema oscuro de RedU, y agrega un tema claro. Los eventos sin foto reciben un
+afiche generado con las formas del logo.
+
 ## Qué cambió respecto al original
 
 **Seguridad**
@@ -63,6 +83,7 @@ notificaciones.
 - Nadie puede marcar como leídas notificaciones ajenas.
 - El administrador no tiene contraseña por defecto y la app no arranca sin un secreto JWT de 32 caracteres o más.
 - Las reglas de correo y contraseña se validan en el servidor, no solo en el navegador.
+- El texto de las publicaciones ya no se inserta como HTML, lo que permitía ejecutar código ajeno.
 
 **Errores corregidos**
 - Dejar la directiva ya no convierte a un profesor en alumno.
@@ -80,6 +101,17 @@ notificaciones.
 **Aprobación de proyectos:** el README original la mencionaba, pero el código nunca la tuvo. Ahora un proyecto nuevo solo
 lo ven su autor y la administración hasta que se aprueba. Un rechazo lleva un motivo, y al corregirlo vuelve a la cola.
 Cambiar el texto, las etiquetas o la imagen de un proyecto aprobado también lo devuelve a revisión.
+
+## Despliegue
+
+`render.yaml` crea la aplicación y su base de datos en [Render](https://render.com) con planes gratuitos. Cada push a `main`
+la actualiza. Límites de ese plan:
+
+- La app se duerme tras 15 minutos sin visitas y tarda en despertar.
+- La base de datos gratuita caduca a los 30 días. Para conservar los datos hay que pasarla a un plan de pago.
+- Render bloquea el envío de correo por SMTP en el plan gratuito.
+
+La contraseña del administrador se genera sola y está en Render, en las variables de entorno del servicio (`ADMIN_CONTRASENA`).
 
 ## Configuración
 

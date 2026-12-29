@@ -16,6 +16,7 @@ class DatosDemoTest extends PruebaApi {
         var ana = new Persona(0, token, "", "");
         pedir(ana, "GET", "/publicaciones", null).andExpect(jsonPath("$.contenido", hasSize(7)));
         pedir(ana, "GET", "/eventos/proximos", null).andExpect(jsonPath("$", hasSize(4)));
+        pedir(null, "GET", "/auth/demo", null).andExpect(jsonPath("$[0].email").value("ana.torres@utec.edu.pe"));
         pedir(ana, "GET", "/chats", null).andExpect(jsonPath("$[0].sinLeer").value(2));
     }
 }

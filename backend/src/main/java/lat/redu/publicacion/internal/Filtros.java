@@ -52,6 +52,11 @@ public record Filtros(Tipo tipo, String q, Etiqueta etiqueta, Long autorId, Long
                         : cb.and(guardado, cb.or(cb.isNull(cierre), cb.greaterThanOrEqualTo(cierre, hoy))));
             }
             y.add(visible(raiz, cb, quien));
+            // Una agenda se lee por fecha del evento; el resto conserva el orden de la página pedida.
+            if (cuando != null && consulta.getResultType() != Long.class) {
+                var fecha = cb.treat(raiz, Evento.class).get("fecha");
+                consulta.orderBy(cuando == Cuando.PROXIMOS ? cb.asc(fecha) : cb.desc(fecha), cb.desc(raiz.get("id")));
+            }
             return cb.and(y.toArray(Predicate[]::new));
         };
     }
