@@ -33,12 +33,12 @@ class ConsultaPublicaciones {
 
     Pagina<PublicacionVista> buscar(Filtros filtros, int pagina, int tamano, UsuarioActual yo) {
         var orden = Sort.by(Sort.Direction.DESC, "publicadaEn", "id");
-        var page = publicaciones.buscar(filtros, Pagina.pedir(pagina, tamano, orden));
+        var page = publicaciones.buscar(filtros, yo, Pagina.pedir(pagina, tamano, orden));
         return Pagina.de(page, vistas(page.getContent(), yo));
     }
 
     PublicacionVista ver(Long id, UsuarioActual yo) {
-        return vistas(List.of(publicaciones.obtener(id)), yo).getFirst();
+        return vistas(List.of(publicaciones.obtener(id, yo)), yo).getFirst();
     }
 
     List<PublicacionVista> proximos(int limite, UsuarioActual yo) {
@@ -65,7 +65,7 @@ class ConsultaPublicaciones {
                     m.getMeGusta(), m.getMio() > 0, m.getComentarios(), edito, edito || yo.esAdmin(),
                     p instanceof Evento e ? new PublicacionVista.DatosEvento(ClubResumen.de(e.getClub()),
                             e.getFecha(), e.getLugar(), m.getAsistentes(), m.getAsisto() > 0) : null,
-                    p instanceof Proyecto y ? new PublicacionVista.DatosProyecto(y.getCapacidad(), y.estadoAl(hoy), y.getCierre()) : null);
+                    p instanceof Proyecto y ? new PublicacionVista.DatosProyecto(y.getCapacidad(), y.estadoAl(hoy), y.getCierre(), y.getRevision(), y.getMotivoRechazo()) : null);
         }).toList();
     }
 }

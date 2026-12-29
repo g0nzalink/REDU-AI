@@ -1,5 +1,6 @@
 package lat.redu.usuario;
 
+import java.util.List;
 import lat.redu.compartido.errores.ReduException;
 import lat.redu.compartido.web.Textos;
 import lat.redu.imagenes.AlmacenImagenes;
@@ -25,6 +26,10 @@ public class Usuarios {
 
     public Page<Usuario> buscar(String busqueda, Pageable pagina) {
         return repositorio.buscar(Textos.patron(busqueda), pagina);
+    }
+
+    public List<Long> idsAdministradores() {
+        return repositorio.idsPorRol(Rol.ADMINISTRADOR);
     }
 
     @Transactional

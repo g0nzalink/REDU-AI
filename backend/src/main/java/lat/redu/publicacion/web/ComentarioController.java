@@ -41,8 +41,8 @@ class ComentarioController {
     @GetMapping
     @Transactional(readOnly = true)
     public Pagina<ComentarioVista> listar(@PathVariable Long id, @RequestParam(defaultValue = "0") int pagina,
-                                          @RequestParam(defaultValue = "20") int tamano) {
-        var publicacion = publicaciones.obtener(id);
+                                          @RequestParam(defaultValue = "20") int tamano, UsuarioActual yo) {
+        var publicacion = publicaciones.obtener(id, yo);
         var page = comentarios.findByPublicacionId(id,
                 Pagina.pedir(pagina, tamano, Sort.by(Sort.Direction.DESC, "creadoEn", "id")));
         var cargos = cargos(publicacion, page.getContent());
@@ -53,7 +53,7 @@ class ComentarioController {
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional
     public ComentarioVista comentar(@PathVariable Long id, @Valid @RequestBody Peticiones.NuevoComentario p, UsuarioActual yo) {
-        var comentario = publicaciones.comentar(yo.id(), id, p.contenido());
+        var comentario = publicaciones.comentar(yo, id, p.contenido());
         return vista(comentario, cargos(comentario.getPublicacion(), List.of(comentario)));
     }
 

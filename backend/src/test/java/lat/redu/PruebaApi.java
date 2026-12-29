@@ -90,6 +90,13 @@ abstract class PruebaApi {
         return id(enviar(quien, "POST", "/eventos", datosEvento(club, titulo, "2099-05-10T18:00:00"), null));
     }
 
+    /** Un proyecto ya aprobado, que es como lo encuentra el resto de la gente. */
+    long proyecto(Persona autor, String titulo, String extra) throws Exception {
+        long id = id(enviar(autor, "POST", "/proyectos", datosProyecto(titulo, extra), null));
+        cuerpo(pedir(admin(), "PUT", "/admin/proyectos/" + id + "/revision", "{\"aprobado\":true}"));
+        return id;
+    }
+
     ResultActions pedir(Persona quien, String metodo, String ruta, String json) throws Exception {
         var r = request(HttpMethod.valueOf(metodo), java.net.URI.create("/api/v1" + ruta));
         if (quien != null) r.header("Authorization", "Bearer " + quien.token());

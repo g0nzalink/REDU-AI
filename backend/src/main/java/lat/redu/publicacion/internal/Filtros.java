@@ -8,19 +8,21 @@ import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.Expression;
 import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
 import lat.redu.compartido.web.Textos;
+import lat.redu.compartido.web.UsuarioActual;
 import lat.redu.publicacion.Etiqueta;
 import org.springframework.data.jpa.domain.Specification;
 
 /** Criterios de búsqueda; los que valen null no se aplican. */
 public record Filtros(Tipo tipo, String q, Etiqueta etiqueta, Long autorId, Long clubId,
-                      EstadoProyecto estado, Cuando cuando) {
+                      EstadoProyecto estado, Cuando cuando, Revision revision) {
 
     public enum Tipo { EVENTO, PROYECTO }
 
     public enum Cuando { PROXIMOS, PASADOS }
 
-    Specification<Publicacion> comoConsulta(LocalDateTime ahora) {
+    Specification<Publicacion> comoConsulta(LocalDateTime ahora, UsuarioActual quien) {
         return (raiz, consulta, cb) -> {
             List<Predicate> y = new ArrayList<>();
             LocalDate hoy = ahora.toLocalDate();
@@ -49,8 +51,22 @@ public record Filtros(Tipo tipo, String q, Etiqueta etiqueta, Long autorId, Long
                         ? cb.or(guardado, cb.lessThan(cierre, hoy))
                         : cb.and(guardado, cb.or(cb.isNull(cierre), cb.greaterThanOrEqualTo(cierre, hoy))));
             }
+            y.add(visible(raiz, cb, quien));
             return cb.and(y.toArray(Predicate[]::new));
         };
+    }
+
+    /** Los listados muestran lo aprobado. Lo demás hay que pedirlo: el autor lo suyo y la administración todo. */
+    private Predicate visible(Root<Publicacion> raiz, CriteriaBuilder cb, UsuarioActual quien) {
+        Expression<Revision> valor = cb.treat(raiz, Proyecto.class).get("revision");
+        boolean mias = quien.id().equals(autorId);
+        if (revision != null) {
+            var pedida = cb.equal(valor, revision);
+            return quien.esAdmin() || mias || revision == Revision.APROBADO ? pedida
+                    : cb.and(pedida, cb.equal(raiz.get("autor").get("id"), quien.id()));
+        }
+        return mias ? cb.conjunction()
+                : cb.or(cb.equal(raiz.type(), cb.literal(Evento.class)), cb.equal(valor, Revision.APROBADO));
     }
 
     private static Expression<String> plano(CriteriaBuilder cb, Expression<String> texto) {

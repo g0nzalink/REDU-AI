@@ -8,6 +8,7 @@ import lat.redu.publicacion.internal.EstadoProyecto;
 import lat.redu.publicacion.internal.Filtros;
 import lat.redu.publicacion.internal.Publicaciones;
 import lat.redu.publicacion.internal.Reacciones;
+import lat.redu.publicacion.internal.Revision;
 import lat.redu.usuario.UsuarioResumen;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -37,10 +38,11 @@ class PublicacionController {
                                     @RequestParam(required = false) Long clubId,
                                     @RequestParam(required = false) EstadoProyecto estado,
                                     @RequestParam(required = false) Filtros.Cuando cuando,
+                                    @RequestParam(required = false) Revision revision,
                                     @RequestParam(defaultValue = "0") int pagina,
                                     @RequestParam(defaultValue = "10") int tamano,
                                     UsuarioActual yo) {
-        return consulta.buscar(new Filtros(tipo, q, etiqueta, autorId, clubId, estado, cuando), pagina, tamano, yo);
+        return consulta.buscar(new Filtros(tipo, q, etiqueta, autorId, clubId, estado, cuando, revision), pagina, tamano, yo);
     }
 
     @GetMapping("/{id}")
@@ -55,20 +57,20 @@ class PublicacionController {
     }
 
     @GetMapping("/{id}/me-gusta")
-    List<UsuarioResumen> quienes(@PathVariable Long id) {
-        publicaciones.obtener(id);
+    List<UsuarioResumen> quienes(@PathVariable Long id, UsuarioActual yo) {
+        publicaciones.obtener(id, yo);
         return reacciones.quienesDieronMeGusta(id).stream().map(UsuarioResumen::de).toList();
     }
 
     @PutMapping("/{id}/me-gusta")
     PublicacionVista darMeGusta(@PathVariable Long id, UsuarioActual yo) {
-        publicaciones.meGusta(yo.id(), id, true);
+        publicaciones.meGusta(yo, id, true);
         return consulta.ver(id, yo);
     }
 
     @DeleteMapping("/{id}/me-gusta")
     PublicacionVista quitarMeGusta(@PathVariable Long id, UsuarioActual yo) {
-        publicaciones.meGusta(yo.id(), id, false);
+        publicaciones.meGusta(yo, id, false);
         return consulta.ver(id, yo);
     }
 }

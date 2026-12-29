@@ -4,8 +4,10 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collection;
+import java.util.Set;
 import lat.redu.publicacion.Etiqueta;
 import lat.redu.usuario.Usuario;
 import lombok.AccessLevel;
@@ -23,6 +25,10 @@ public class Proyecto extends Publicacion {
     private EstadoProyecto estado;
     /** Último día de la convocatoria; opcional. */
     private LocalDate cierre;
+    @Enumerated(EnumType.STRING)
+    private Revision revision;
+    private String motivoRechazo;
+    private Instant aprobadoEn;
 
     public Proyecto(Usuario autor, String titulo, String descripcion, Collection<Etiqueta> etiquetas,
                     int capacidad, LocalDate cierre) {
@@ -30,6 +36,39 @@ public class Proyecto extends Publicacion {
         this.capacidad = capacidad;
         this.cierre = cierre;
         this.estado = EstadoProyecto.ACTIVO;
+        this.revision = Revision.PENDIENTE;
+    }
+
+    /** Al aprobarse por primera vez sube al inicio del feed, aunque la revisión haya tardado días. */
+    public void aprobar() {
+        revision = Revision.APROBADO;
+        motivoRechazo = null;
+        if (aprobadoEn == null) {
+            aprobadoEn = Instant.now();
+            publicarAhora();
+        }
+    }
+
+    public void rechazar(String motivo) {
+        revision = Revision.RECHAZADO;
+        motivoRechazo = motivo.strip();
+    }
+
+    public void volverARevision() {
+        revision = Revision.PENDIENTE;
+        motivoRechazo = null;
+    }
+
+    /** Cupos, estado y cierre no cuentan: cambiarlos no altera lo que se aprobó. */
+    boolean cambiaContenido(String titulo, String descripcion, Collection<Etiqueta> etiquetas) {
+        return !getTitulo().equals(titulo.strip())
+                || !getDescripcion().equals(descripcion == null ? "" : descripcion.strip())
+                || !Set.copyOf(getEtiquetas()).equals(Set.copyOf(etiquetas));
+    }
+
+    @Override
+    public boolean esPublica() {
+        return revision == Revision.APROBADO;
     }
 
     public void editar(String titulo, String descripcion, Collection<Etiqueta> etiquetas,

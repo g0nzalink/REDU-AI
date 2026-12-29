@@ -77,7 +77,9 @@ notificaciones.
 
 **Añadido:** búsqueda sin distinguir tildes, filtro por etiquetas, eliminar clubes y fecha de cierre de proyectos.
 
-**No incluido:** la aprobación manual de proyectos que mencionaba el README original. El código nunca la tuvo.
+**Aprobación de proyectos:** el README original la mencionaba, pero el código nunca la tuvo. Ahora un proyecto nuevo solo
+lo ven su autor y la administración hasta que se aprueba. Un rechazo lleva un motivo, y al corregirlo vuelve a la cola.
+Cambiar el texto, las etiquetas o la imagen de un proyecto aprobado también lo devuelve a revisión.
 
 ## Configuración
 

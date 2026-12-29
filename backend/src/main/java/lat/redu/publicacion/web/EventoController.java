@@ -62,20 +62,20 @@ class EventoController {
     }
 
     @GetMapping("/eventos/{id}/asistentes")
-    List<UsuarioResumen> asistentes(@PathVariable Long id) {
-        publicaciones.obtener(id);
+    List<UsuarioResumen> asistentes(@PathVariable Long id, UsuarioActual yo) {
+        publicaciones.obtener(id, yo);
         return reacciones.asistentes(id).stream().map(UsuarioResumen::de).toList();
     }
 
     @PutMapping("/eventos/{id}/asistentes/yo")
     PublicacionVista asistir(@PathVariable Long id, UsuarioActual yo) {
-        publicaciones.asistencia(yo.id(), id, true);
+        publicaciones.asistencia(yo, id, true);
         return consulta.ver(id, yo);
     }
 
     @DeleteMapping("/eventos/{id}/asistentes/yo")
     PublicacionVista noAsistir(@PathVariable Long id, UsuarioActual yo) {
-        publicaciones.asistencia(yo.id(), id, false);
+        publicaciones.asistencia(yo, id, false);
         return consulta.ver(id, yo);
     }
 }

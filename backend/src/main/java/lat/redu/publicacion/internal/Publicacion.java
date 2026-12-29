@@ -75,6 +75,15 @@ public abstract class Publicacion {
         this.imagenUrl = url;
     }
 
+    protected void publicarAhora() {
+        this.publicadaEn = Instant.now();
+    }
+
+    /** Lo que todavía no es público solo lo ven su autor y la administración. */
+    public boolean esPublica() {
+        return true;
+    }
+
     public boolean esDe(Long usuarioId) {
         return autor.getId().equals(usuarioId);
     }

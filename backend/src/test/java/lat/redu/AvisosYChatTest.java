@@ -42,10 +42,20 @@ class AvisosYChatTest extends PruebaApi {
     }
 
     @Test
-    void nadieMarcaAvisosAjenos() throws Exception {
+    void laRevisionDeProyectosAvisaAAmbasPartes() throws Exception {
         var autor = alumno();
+        long id = id(enviar(autor, "POST", "/proyectos", datosProyecto("Telescopio", ""), null));
+        esperarAviso(admin(), "envió un proyecto a revisión: «Telescopio»");
+        pedir(admin(), "PUT", "/admin/proyectos/" + id + "/revision", "{\"aprobado\":false,\"motivo\":\"Agrega fechas\"}");
+        esperarAviso(autor, "«Telescopio» necesita cambios: Agrega fechas");
+    }
+
+    @Test
+    void nadieMarcaAvisosAjenos() throws Exception {
+        long club = club();
+        var autor = directiva(club);
         var otro = alumno();
-        long id = id(enviar(autor, "POST", "/proyectos", datosProyecto("Avisos", ""), null));
+        long id = evento(autor, club, "Avisos");
         pedir(autor, "PUT", "/publicaciones/" + id + "/me-gusta", null);
         pedir(otro, "PUT", "/publicaciones/" + id + "/me-gusta", null);
         esperarAviso(autor, otro.username());

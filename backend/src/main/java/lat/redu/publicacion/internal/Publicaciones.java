@@ -38,12 +38,15 @@ public class Publicaciones {
     private final ApplicationEventPublisher eventos;
     private final Clock reloj;
 
-    public Page<Publicacion> buscar(Filtros filtros, Pageable pagina) {
-        return repositorio.findAll(filtros.comoConsulta(LocalDateTime.now(reloj)), pagina);
+    public Page<Publicacion> buscar(Filtros filtros, UsuarioActual quien, Pageable pagina) {
+        return repositorio.findAll(filtros.comoConsulta(LocalDateTime.now(reloj), quien), pagina);
     }
 
-    public Publicacion obtener(Long id) {
-        return repositorio.findById(id).orElseThrow(() -> ReduException.noEncontrado("Esta publicación ya no existe."));
+    /** Lo que alguien no puede ver responde igual que si no existiera. */
+    public Publicacion obtener(Long id, UsuarioActual quien) {
+        return repositorio.findById(id)
+                .filter(p -> p.esPublica() || quien.esAdmin() || p.esDe(quien.id()))
+                .orElseThrow(() -> ReduException.noEncontrado("Esta publicación no existe o no está disponible."));
     }
 
     public List<Evento> proximos(int limite) {
@@ -71,7 +74,7 @@ public class Publicaciones {
     @Transactional
     public Evento editarEvento(UsuarioActual quien, Long id, String titulo, String descripcion,
                                Collection<Etiqueta> etiquetas, LocalDateTime fecha, String lugar, Imagen imagen) {
-        var evento = evento(id);
+        var evento = evento(id, quien);
         if (!puedeEditar(evento, quien)) throw ReduException.prohibido("No tienes permiso para editar este evento.");
         evento.editar(titulo, descripcion, etiquetas, fecha, lugar);
         ponerImagen(evento, imagen);
@@ -84,23 +87,54 @@ public class Publicaciones {
                                   Collection<Etiqueta> etiquetas, int capacidad, LocalDate cierre, Imagen imagen) {
         var proyecto = new Proyecto(usuarios.obtener(quien.id()), titulo, descripcion, etiquetas, capacidad, cierre);
         ponerImagen(proyecto, imagen);
-        return repositorio.save(proyecto);
+        if (quien.esAdmin()) proyecto.aprobar();
+        repositorio.save(proyecto);
+        if (!proyecto.esPublica()) avisarRevision(proyecto, quien);
+        return proyecto;
     }
 
     @Transactional
     public Proyecto editarProyecto(UsuarioActual quien, Long id, String titulo, String descripcion,
                                    Collection<Etiqueta> etiquetas, int capacidad, EstadoProyecto estado,
                                    LocalDate cierre, Imagen imagen) {
-        if (!(obtener(id) instanceof Proyecto proyecto)) throw ReduException.noEncontrado("Ese proyecto no existe.");
+        var proyecto = proyecto(id, quien);
         if (!puedeEditar(proyecto, quien)) throw ReduException.prohibido("Solo el autor puede editar este proyecto.");
+        boolean otroContenido = imagen != null || proyecto.cambiaContenido(titulo, descripcion, etiquetas);
         proyecto.editar(titulo, descripcion, etiquetas, capacidad, estado, cierre);
         ponerImagen(proyecto, imagen);
+        if (otroContenido && !quien.esAdmin()) {
+            boolean yaEstabaEnCola = proyecto.getRevision() == Revision.PENDIENTE;
+            proyecto.volverARevision();
+            if (!yaEstabaEnCola) avisarRevision(proyecto, quien);
+        }
         return proyecto;
     }
 
     @Transactional
+    public void revisar(UsuarioActual quien, Long id, boolean aprobado, String motivo) {
+        if (!quien.esAdmin()) throw ReduException.prohibido("Solo la administración revisa proyectos.");
+        var proyecto = proyecto(id, quien);
+        if (proyecto.getRevision() != Revision.PENDIENTE) throw ReduException.conflicto("Este proyecto ya fue revisado.");
+        if (!aprobado && (motivo == null || motivo.isBlank())) {
+            throw ReduException.invalido("Explica qué debería corregir el autor.");
+        }
+        Long autorId = proyecto.getAutor().getId();
+        if (aprobado) {
+            proyecto.aprobar();
+            eventos.publishEvent(new EventoPublicacion.ProyectoAprobado(id, quien.id(), proyecto.getTitulo(), autorId));
+        } else {
+            proyecto.rechazar(motivo);
+            eventos.publishEvent(new EventoPublicacion.ProyectoRechazado(id, quien.id(), proyecto.getTitulo(), autorId, proyecto.getMotivoRechazo()));
+        }
+    }
+
+    private void avisarRevision(Proyecto p, UsuarioActual quien) {
+        eventos.publishEvent(new EventoPublicacion.ProyectoPorRevisar(p.getId(), quien.id(), p.getTitulo()));
+    }
+
+    @Transactional
     public void eliminar(UsuarioActual quien, Long id) {
-        var publicacion = obtener(id);
+        var publicacion = obtener(id, quien);
         if (!puedeEliminar(publicacion, quien)) {
             throw ReduException.prohibido("No tienes permiso para eliminar esta publicación.");
         }
@@ -125,8 +159,9 @@ public class Publicaciones {
     }
 
     @Transactional
-    public void meGusta(Long usuarioId, Long id, boolean activo) {
-        var p = obtener(id);
+    public void meGusta(UsuarioActual quien, Long id, boolean activo) {
+        Long usuarioId = quien.id();
+        var p = obtener(id, quien);
         if (!activo) {
             reacciones.quitarMeGusta(id, usuarioId);
         } else if (reacciones.darMeGusta(id, usuarioId) == 1) {
@@ -135,8 +170,9 @@ public class Publicaciones {
     }
 
     @Transactional
-    public void asistencia(Long usuarioId, Long id, boolean asiste) {
-        var e = evento(id);
+    public void asistencia(UsuarioActual quien, Long id, boolean asiste) {
+        Long usuarioId = quien.id();
+        var e = evento(id, quien);
         Long clubId = e.getClub().getId();
         if (asiste && e.getFecha().isBefore(LocalDateTime.now(reloj))) {
             throw ReduException.conflicto("Este evento ya pasó.");
@@ -149,8 +185,9 @@ public class Publicaciones {
     }
 
     @Transactional
-    public Comentario comentar(Long usuarioId, Long id, String contenido) {
-        var p = obtener(id);
+    public Comentario comentar(UsuarioActual quien, Long id, String contenido) {
+        Long usuarioId = quien.id();
+        var p = obtener(id, quien);
         var comentario = comentarios.save(new Comentario(p, usuarios.obtener(usuarioId), contenido));
         eventos.publishEvent(new EventoPublicacion.Comentada(id, usuarioId, p.getTitulo(), p.getAutor().getId()));
         return comentario;
@@ -168,9 +205,14 @@ public class Publicaciones {
         return quien.esAdmin() || puedeEditar(p, quien);
     }
 
-    private Evento evento(Long id) {
-        if (obtener(id) instanceof Evento e) return e;
+    private Evento evento(Long id, UsuarioActual quien) {
+        if (obtener(id, quien) instanceof Evento e) return e;
         throw ReduException.noEncontrado("Ese evento no existe.");
+    }
+
+    private Proyecto proyecto(Long id, UsuarioActual quien) {
+        if (obtener(id, quien) instanceof Proyecto p) return p;
+        throw ReduException.noEncontrado("Ese proyecto no existe.");
     }
 
     private void ponerImagen(Publicacion p, Imagen imagen) {

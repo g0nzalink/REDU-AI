@@ -21,6 +21,12 @@ public sealed interface EventoPublicacion {
 
     record EventoCancelado(Long publicacionId, Long actorId, String titulo, List<Long> asistentes) implements EventoPublicacion {}
 
+    record ProyectoPorRevisar(Long publicacionId, Long actorId, String titulo) implements EventoPublicacion {}
+
+    record ProyectoAprobado(Long publicacionId, Long actorId, String titulo, Long autorId) implements EventoPublicacion {}
+
+    record ProyectoRechazado(Long publicacionId, Long actorId, String titulo, Long autorId, String motivo) implements EventoPublicacion {}
+
     record AsistenciaConfirmada(Long publicacionId, Long actorId, String titulo, Long clubId) implements EventoPublicacion {}
 
     record AsistenciaRetirada(Long publicacionId, Long actorId, String titulo, Long clubId) implements EventoPublicacion {}

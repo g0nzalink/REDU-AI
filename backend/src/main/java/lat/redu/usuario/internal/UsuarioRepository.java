@@ -1,6 +1,8 @@
 package lat.redu.usuario.internal;
 
+import java.util.List;
 import java.util.Optional;
+import lat.redu.usuario.Rol;
 import lat.redu.usuario.Usuario;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -15,6 +17,9 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     boolean existsByUsernameIgnoreCase(String username);
 
     boolean existsByUsernameIgnoreCaseAndIdNot(String username, Long id);
+
+    @Query("select u.id from Usuario u where u.rol = :rol")
+    List<Long> idsPorRol(Rol rol);
 
     /** Los administradores no aparecen en el directorio, igual que en la versión original. */
     @Query("""

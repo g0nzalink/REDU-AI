@@ -36,21 +36,21 @@ class PublicacionesTest extends PruebaApi {
     void elAutorEditaSuProyectoYElAdministradorPuedeBorrarlo() throws Exception {
         var autor = alumno();
         var otro = alumno();
-        long id = id(enviar(autor, "POST", "/proyectos", datosProyecto("Dron", ""), null));
+        long id = proyecto(autor, "Dron", "");
+        pedir(otro, "DELETE", "/publicaciones/" + id, null).andExpect(status().isForbidden());
         enviar(otro, "PUT", "/proyectos/" + id, datosProyecto("Mío", ""), null).andExpect(status().isForbidden());
         enviar(autor, "PUT", "/proyectos/" + id, datosProyecto("Dron 2", ",\"estado\":\"INACTIVO\""), null)
                 .andExpect(jsonPath("$.titulo").value("Dron 2"))
                 .andExpect(jsonPath("$.proyecto.estado").value("INACTIVO"))
                 .andExpect(jsonPath("$.modificadaEn").isNotEmpty());
-        pedir(otro, "DELETE", "/publicaciones/" + id, null).andExpect(status().isForbidden());
         pedir(admin(), "DELETE", "/publicaciones/" + id, null).andExpect(status().isNoContent());
     }
 
     @Test
     void unProyectoVencidoFiguraCerrado() throws Exception {
         var p = alumno();
-        id(enviar(p, "POST", "/proyectos", datosProyecto("Vencido", ",\"cierre\":\"2020-01-01\""), null));
-        id(enviar(p, "POST", "/proyectos", datosProyecto("Vigente", ",\"cierre\":\"2099-01-01\""), null));
+        proyecto(p, "Vencido", ",\"cierre\":\"2020-01-01\"");
+        proyecto(p, "Vigente", ",\"cierre\":\"2099-01-01\"");
         String base = "/publicaciones?tipo=PROYECTO&autorId=" + p.id();
         pedir(p, "GET", base + "&estado=CERRADO", null)
                 .andExpect(jsonPath("$.contenido", hasSize(1))).andExpect(jsonPath("$.contenido[0].titulo").value("Vencido"))
@@ -65,7 +65,7 @@ class PublicacionesTest extends PruebaApi {
         var d = directiva(club);
         evento(d, club, "Concierto de música andina");
         for (int i = 0; i < 3; i++) evento(d, club, "Reunión " + i);
-        id(enviar(d, "POST", "/proyectos", datosProyecto("Partitura digital", ""), null));
+        proyecto(d, "Partitura digital", "");
         String mios = "/publicaciones?autorId=" + d.id();
         pedir(d, "GET", mios + "&tamano=2", null)
                 .andExpect(jsonPath("$.contenido", hasSize(2))).andExpect(jsonPath("$.hayMas").value(true))
@@ -83,7 +83,7 @@ class PublicacionesTest extends PruebaApi {
     @Test
     void meGustaNoSeDuplica() throws Exception {
         var p = alumno();
-        long id = id(enviar(p, "POST", "/proyectos", datosProyecto("Likes", ""), null));
+        long id = proyecto(p, "Likes", "");
         String ruta = "/publicaciones/" + id + "/me-gusta";
         pedir(p, "PUT", ruta, null);
         pedir(p, "PUT", ruta, null).andExpect(jsonPath("$.meGusta").value(1)).andExpect(jsonPath("$.leDiMeGusta").value(true));
@@ -130,5 +130,58 @@ class PublicacionesTest extends PruebaApi {
         long club = club();
         long id = id(enviar(directiva(club), "POST", "/eventos", datosEvento(club, "Ayer", "2020-01-01T10:00:00"), null));
         pedir(alumno(), "PUT", "/eventos/" + id + "/asistentes/yo", null).andExpect(status().isConflict());
+    }
+
+    private static final String REVISAR = "/admin/proyectos/%d/revision";
+
+    @Test
+    void unProyectoEsPrivadoHastaQueSeAprueba() throws Exception {
+        var autor = alumno();
+        var otro = alumno();
+        long id = id(enviar(autor, "POST", "/proyectos", datosProyecto("Satélite", ""), null)
+                .andExpect(jsonPath("$.proyecto.revision").value("PENDIENTE")));
+        String ruta = "/publicaciones/" + id;
+        String delAutor = "/publicaciones?autorId=" + autor.id();
+        pedir(autor, "GET", ruta, null).andExpect(status().isOk());
+        pedir(autor, "GET", delAutor, null).andExpect(jsonPath("$.contenido", hasSize(1)));
+        for (String r : new String[] {ruta, ruta + "/comentarios", ruta + "/me-gusta"}) {
+            pedir(otro, "GET", r, null).andExpect(status().isNotFound());
+        }
+        pedir(otro, "PUT", ruta + "/me-gusta", null).andExpect(status().isNotFound());
+        pedir(otro, "POST", ruta + "/comentarios", "{\"contenido\":\"hola\"}").andExpect(status().isNotFound());
+        pedir(otro, "GET", delAutor, null).andExpect(jsonPath("$.contenido", empty()));
+        pedir(otro, "GET", delAutor + "&revision=PENDIENTE", null).andExpect(jsonPath("$.contenido", empty()));
+        pedir(admin(), "GET", delAutor + "&revision=PENDIENTE", null).andExpect(jsonPath("$.contenido", hasSize(1)));
+        pedir(admin(), "GET", delAutor, null).andExpect(jsonPath("$.contenido", empty()));
+
+        pedir(autor, "PUT", REVISAR.formatted(id), "{\"aprobado\":true}").andExpect(status().isForbidden());
+        pedir(admin(), "PUT", REVISAR.formatted(id), "{\"aprobado\":true}")
+                .andExpect(jsonPath("$.proyecto.revision").value("APROBADO"));
+        pedir(admin(), "PUT", REVISAR.formatted(id), "{\"aprobado\":true}").andExpect(status().isConflict());
+        pedir(otro, "GET", delAutor, null).andExpect(jsonPath("$.contenido", hasSize(1)));
+    }
+
+    @Test
+    void unRechazoLlevaMotivoYSePuedeCorregir() throws Exception {
+        var autor = alumno();
+        long id = id(enviar(autor, "POST", "/proyectos", datosProyecto("Borrador", ""), null));
+        pedir(admin(), "PUT", REVISAR.formatted(id), "{\"aprobado\":false}").andExpect(status().isBadRequest());
+        pedir(admin(), "PUT", REVISAR.formatted(id), "{\"aprobado\":false,\"motivo\":\"Falta el objetivo\"}")
+                .andExpect(jsonPath("$.proyecto.motivoRechazo").value("Falta el objetivo"));
+        enviar(autor, "PUT", "/proyectos/" + id, datosProyecto("Versión final", ""), null)
+                .andExpect(jsonPath("$.proyecto.revision").value("PENDIENTE"))
+                .andExpect(jsonPath("$.proyecto.motivoRechazo").isEmpty());
+    }
+
+    @Test
+    void soloCambiarElContenidoVuelveARevision() throws Exception {
+        var autor = alumno();
+        long id = proyecto(autor, "Huerto", "");
+        enviar(autor, "PUT", "/proyectos/" + id, datosProyecto("Huerto", ",\"estado\":\"CERRADO\""), null)
+                .andExpect(jsonPath("$.proyecto.revision").value("APROBADO"));
+        enviar(autor, "PUT", "/proyectos/" + id, datosProyecto("Otra cosa", ""), null)
+                .andExpect(jsonPath("$.proyecto.revision").value("PENDIENTE"));
+        enviar(admin(), "POST", "/proyectos", datosProyecto("Institucional", ""), null)
+                .andExpect(jsonPath("$.proyecto.revision").value("APROBADO"));
     }
 }
