@@ -1,0 +1,7 @@
+# Solo para desarrollo local: SPRING_PROFILES_ACTIVE=dev
+redu:
+  seguridad.jwt-secreto: secreto-solo-para-desarrollo-no-usar-en-produccion
+  admin:
+    email: admin@utec.edu.pe
+    contrasena: Admin123!
+  demo: true

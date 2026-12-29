@@ -1,0 +1,55 @@
+spring:
+  application.name: redu
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/redu}
+    username: ${DB_USER:redu}
+    password: ${DB_PASSWORD:redu}
+    hikari.maximum-pool-size: ${DB_POOL:10}
+  jpa:
+    open-in-view: false
+    hibernate.ddl-auto: validate   # el esquema lo define Flyway
+  threads.virtual.enabled: true
+  servlet.multipart:
+    max-file-size: 5MB
+    max-request-size: 6MB
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties.mail.smtp:
+      auth: true
+      starttls.enable: true
+      connectiontimeout: 5000
+      timeout: 5000
+
+server:
+  port: ${PORT:8080}
+  shutdown: graceful
+  forward-headers-strategy: framework
+  compression:
+    enabled: true
+    mime-types: application/json,application/problem+json,text/html,text/css,text/javascript,application/javascript,image/svg+xml
+
+management:
+  endpoint.health.probes.enabled: true
+  health.mail.enabled: false   # el correo es opcional
+
+springdoc:
+  swagger-ui.path: /api/docs
+  api-docs.path: /api/openapi
+
+redu:
+  zona-horaria: America/Lima
+  cloudinary-url: ${CLOUDINARY_URL:}
+  seguridad:
+    jwt-secreto: ${JWT_SECRETO:}
+    jwt-duracion: 24h
+    origenes: ${CORS_ORIGENES:}
+  registro:
+    dominios: ${REGISTRO_DOMINIOS:utec.edu.pe}
+    punto-distingue-alumnos: true
+  admin:
+    email: ${ADMIN_EMAIL:}
+    contrasena: ${ADMIN_CONTRASENA:}
+  demo: ${REDU_DEMO:false}   # carga personas y publicaciones de ejemplo en una base vacía
