@@ -1,5 +1,0 @@
-:conectado
-
-event:mensaje
-data: {"conversacionId":2,"mensajeId":4}
-
