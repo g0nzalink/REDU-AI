@@ -20,4 +20,4 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: maven
-      - run: bash mvnw -B verify
+      - run: ./mvnw -B verify

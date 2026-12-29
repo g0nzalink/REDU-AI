@@ -18,7 +18,7 @@ O con Java 21, dejando solo la base de datos en Docker:
 ```bash
 docker compose up -d db
 cd backend
-SPRING_PROFILES_ACTIVE=dev bash mvnw spring-boot:run
+SPRING_PROFILES_ACTIVE=dev ./mvnw spring-boot:run
 ```
 
 Abre <http://localhost:8080/api/docs>. Entra con `POST /api/v1/auth/sesion`, copia el `token` y pégalo en **Authorize**.
@@ -30,7 +30,7 @@ El perfil `dev` carga datos de ejemplo con personas ficticias:
 | `bruno.salas@utec.edu.pe` | `Demo1234!` | Alumno, directiva de GIIT Robotics |
 | `admin@utec.edu.pe` | `Admin123!` | Administrador |
 
-Las pruebas usan un PostgreSQL real, así que necesitan Docker: `cd backend && bash mvnw test`.
+Las pruebas usan un PostgreSQL real, así que necesitan Docker: `cd backend && ./mvnw test`.
 
 ## Arquitectura
 

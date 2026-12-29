@@ -2,7 +2,7 @@ FROM eclipse-temurin:21-jdk AS construccion
 WORKDIR /app
 COPY backend/.mvn .mvn
 COPY backend/mvnw backend/pom.xml ./
-RUN chmod +x mvnw && ./mvnw -q -B dependency:go-offline
+RUN ./mvnw -q -B dependency:go-offline
 COPY backend/src src
 # Las pruebas necesitan Docker, así que se ejecutan en CI y no aquí.
 RUN ./mvnw -q -B package -DskipTests
